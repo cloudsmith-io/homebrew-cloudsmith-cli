@@ -42,7 +42,7 @@ jobs:
             arch: x86_64
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install this checkout as the tap
         run: |
@@ -121,7 +121,7 @@ jobs:
             version: "1.20.1"
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install this checkout as the tap
         run: |
