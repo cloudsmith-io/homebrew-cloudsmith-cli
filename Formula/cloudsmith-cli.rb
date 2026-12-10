@@ -5,21 +5,21 @@
 class CloudsmithCli < Formula
   desc "Official Cloudsmith Command-Line Interface"
   homepage "https://docs.cloudsmith.com/developer-tools/cli"
-  version "1.32.2"
+  version "1.32.3"
   license "Apache-2.0"
 
   if OS.mac? && Hardware::CPU.arm?
-    url "https://dl.cloudsmith.io/public/cloudsmith/cli/raw/names/cloudsmith-cli-macos-arm64/versions/1.32.2/cloudsmith-1.32.2-macos-arm64.tar.gz"
-    sha256 "db401a1fce7677a16249074a40748142a24f2129a92b984c2095e1e32c6f05e4"
+    url "https://dl.cloudsmith.io/public/cloudsmith/cli/raw/names/cloudsmith-cli-macos-arm64/versions/1.32.3/cloudsmith-1.32.3-macos-arm64.tar.gz"
+    sha256 "b5330be8c0dffe13b6c6ecfdaf19625d1804813475fe0c05ebebd552280aba95"
   elsif OS.mac? && Hardware::CPU.intel?
-    url "https://dl.cloudsmith.io/public/cloudsmith/cli/raw/names/cloudsmith-cli-macos-x86_64/versions/1.32.2/cloudsmith-1.32.2-macos-x86_64.tar.gz"
-    sha256 "0d2d65e4d2c48710d45abd558b480a9d87b1cbe3e9067b0e6b30b0b756b732e4"
+    url "https://dl.cloudsmith.io/public/cloudsmith/cli/raw/names/cloudsmith-cli-macos-x86_64/versions/1.32.3/cloudsmith-1.32.3-macos-x86_64.tar.gz"
+    sha256 "a0e169fa2faa7d99998098e4671a630447afa6f113f8fe43da689528756b0efa"
   elsif OS.linux? && Hardware::CPU.arm? && Hardware::CPU.is_64_bit?
-    url "https://dl.cloudsmith.io/public/cloudsmith/cli/raw/names/cloudsmith-cli-linux-aarch64-gnu/versions/1.32.2/cloudsmith-1.32.2-linux-aarch64-gnu.tar.gz"
-    sha256 "ac46a463b51eedea9bf81c28da2f3dd920dea92cf9b685d7da0c570454df1f99"
+    url "https://dl.cloudsmith.io/public/cloudsmith/cli/raw/names/cloudsmith-cli-linux-aarch64-gnu/versions/1.32.3/cloudsmith-1.32.3-linux-aarch64-gnu.tar.gz"
+    sha256 "30c5dc97685ee63e7dd82e76744ad1ce77fab1b44e4ef7fd1fd592957946ff9f"
   elsif OS.linux? && Hardware::CPU.intel? && Hardware::CPU.is_64_bit?
-    url "https://dl.cloudsmith.io/public/cloudsmith/cli/raw/names/cloudsmith-cli-linux-x86_64-gnu/versions/1.32.2/cloudsmith-1.32.2-linux-x86_64-gnu.tar.gz"
-    sha256 "6caebecf66e2087ce13772c4da53c4f86f52338c52b45469a4ebf8792e8b9d73"
+    url "https://dl.cloudsmith.io/public/cloudsmith/cli/raw/names/cloudsmith-cli-linux-x86_64-gnu/versions/1.32.3/cloudsmith-1.32.3-linux-x86_64-gnu.tar.gz"
+    sha256 "fff38310e4935368cb87ca2e09c71b4a820ee7ba7af1174999b790715c5a54f8"
   end
 
   # Placed after the url stanzas: a leading livecheck url is misdetected as the
