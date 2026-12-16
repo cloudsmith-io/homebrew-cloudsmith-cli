@@ -2,6 +2,7 @@
 import hashlib
 import importlib
 import io
+import json
 import sys
 import tempfile
 import unittest
@@ -65,18 +66,31 @@ class BumpTest(unittest.TestCase):
 
 
 class VerifyDownloadsTest(unittest.TestCase):
-    def test_checks_each_download_against_its_checksum(self):
-        with tempfile.TemporaryDirectory() as directory:
-            archive = Path(directory, "cloudsmith-1.30.0-macos-arm64.tar.gz")
-            archive.write_bytes(b"archive")
-            good_sha256 = hashlib.sha256(b"archive").hexdigest()
-            formula = f'    url "{archive.as_uri()}"\n    sha256 "{good_sha256}"\n'
+    @mock.patch.object(bump_cli_version.subprocess, "run")
+    @mock.patch.object(bump_cli_version, "fetch")
+    def test_checks_the_signed_platform_and_download_before_updating(self, fetch, run):
+        name = "cloudsmith-1.30.0-macos-arm64.tar.gz"
+        digest = hashlib.sha256(b"archive").hexdigest()
+        formula = f'    url "https://example.com/{name}"\n    sha256 "{digest}"\n'
+        fetch.side_effect = lambda url: b"bundle" if url.endswith(".json") else b"archive"
+        run.return_value.stdout = json.dumps([{
+            "verificationResult": {"statement": {"subject": [
+                {"name": name, "digest": {"sha256": digest}}
+            ]}}
+        }])
+        bump_cli_version.verify_downloads(formula, "1.30.0")
+        args = run.call_args.args[0]
+        self.assertIn("refs/tags/v1.30.0", args)
+        self.assertIn("cloudsmith-io/cloudsmith-cli/.github/workflows/provenance.yml", args)
+        self.assertTrue(run.call_args.kwargs["check"])
+        with self.assertRaisesRegex(SystemExit, "checksum mismatch"):
+            bump_cli_version.verify_downloads(formula.replace(digest, "f" * 64), "1.30.0")
+        with self.assertRaisesRegex(SystemExit, "no matching signed subject"):
+            bump_cli_version.verify_downloads(formula.replace("arm64", "x86_64"), "1.30.0")
 
-            bump_cli_version.verify_downloads(formula)
-            with self.assertRaises(SystemExit):
-                bump_cli_version.verify_downloads(
-                    formula.replace(good_sha256, "f" * 64)
-                )
+    def test_refuses_partial_download_coverage(self):
+        with self.assertRaisesRegex(SystemExit, "missing formula download"):
+            bump_cli_version.verify_downloads(FORMULA.replace('sha256 "', 'bad "', 1), "1.29.0")
 
 
 class FetchTest(unittest.TestCase):

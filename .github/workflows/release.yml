@@ -3,14 +3,17 @@ name: Release Homebrew Tap
 
 on:
   push:
+    branches: [main]
+    paths: [Formula/cloudsmith-cli.rb]
     tags:
       - "v*"
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
   test:
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -25,18 +28,45 @@ jobs:
           grep -q 'sha256 "' Formula/cloudsmith-cli.rb
           grep -q 'license "' Formula/cloudsmith-cli.rb
 
-  release:
+      - name: Verify every pinned archive against the signed CLI release
+        run: python3 scripts/bump-cli-version.py --verify
+
+  provenance:
     needs: test
+    permissions:
+      contents: read
+      attestations: write
+      id-token: write
+    uses: ./.github/workflows/provenance.yml
+
+  release:
+    needs: provenance
+    permissions:
+      contents: write
+      attestations: read
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      - name: Download the formula provenance
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: provenance
+          path: proof
+
+      - name: Verify the formula signed for this revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/verify-provenance.sh
+
       - name: Extract version from tag
+        if: github.ref_type == 'tag'
         id: version
         run: echo "tag=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
 
       - name: Create GitHub Release
+        if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.version.outputs.tag }}
@@ -75,3 +105,4 @@ jobs:
           prerelease: false
           files: |
             Formula/cloudsmith-cli.rb
+            proof/attestation.json

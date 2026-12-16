@@ -87,6 +87,22 @@ Homebrew on Linux targets glibc, so musl-based distributions such as Alpine aren
 
 The binaries are built and published by the Cloudsmith CLI release pipeline and hosted on Cloudsmith.
 
+## Verify the formula
+
+The update script checks each archive against the CLI release's signed provenance before writing its SHA-256 digest. Homebrew checks those digests during installation. End users do not need GitHub CLI to install the formula.
+
+For a signed formula revision on `main`, set `COMMIT` to the full reviewed SHA and run this from the tap checkout with a recent GitHub CLI.
+
+```bash
+gh attestation verify Formula/cloudsmith-cli.rb \
+  --repo cloudsmith-io/homebrew-cloudsmith-cli \
+  --signer-workflow cloudsmith-io/homebrew-cloudsmith-cli/.github/workflows/provenance.yml \
+  --source-ref "refs/heads/main" --deny-self-hosted-runners \
+  --source-digest "$COMMIT" --signer-digest "$COMMIT"
+```
+
+For tagged releases, use `refs/tags/$TAG` and add `--bundle attestation.json` with the matching release asset. Historical pinned formulas are outside this check.
+
 ## More Information
 
 - CLI documentation: see the [Cloudsmith CLI docs](https://docs.cloudsmith.com/developer-tools/cli).

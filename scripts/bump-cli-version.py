@@ -8,11 +8,15 @@
 # formula. Removes the revision line, because a new version starts at revision 0.
 # Changes nothing when the formula pins that version or a newer one.
 #
-# Usage: scripts/bump-cli-version.py VERSION
+# Usage: scripts/bump-cli-version.py VERSION | --verify
 import hashlib
 import importlib
+import json
+from pathlib import Path
 import re
+import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 
@@ -67,17 +71,54 @@ def fetch(url):
     raise SystemExit(f"cannot download {url}: {last_error}")
 
 
-def verify_downloads(formula):
-    for url, expected_sha256 in DOWNLOAD.findall(formula):
-        actual_sha256 = hashlib.sha256(fetch(url)).hexdigest()
-        if actual_sha256 != expected_sha256:
-            raise SystemExit(f"{url} has sha256 {actual_sha256}, not {expected_sha256}")
-        print(f"verified {url}", file=sys.stderr)
+def verify_downloads(formula, version):
+    """Check the exact bytes that Homebrew will pin against the signed release."""
+    repo = "cloudsmith-io/cloudsmith-cli"
+    tag = f"v{version}"
+    downloads = DOWNLOAD.findall(formula)
+    archive_section = formula.split("  livecheck do", 1)[0]
+    urls = re.findall(r"^\s*url\s", archive_section, re.MULTILINE)
+    if not downloads or len(downloads) != len(urls) or len(urls) != len(ARCHIVE_TARGET.findall(formula)):
+        raise SystemExit("missing formula download or checksum")
+    with tempfile.TemporaryDirectory() as directory:
+        bundle = Path(directory, "attestation.json")
+        bundle.write_bytes(fetch(f"https://github.com/{repo}/releases/download/{tag}/attestation.json"))
+        for url, expected in downloads:
+            name = url.rsplit("/", 1)[-1]
+            if not re.fullmatch(rf"cloudsmith-{re.escape(version)}-[\w-]+\.tar\.gz", name):
+                raise SystemExit(f"unexpected archive name {name}")
+            archive = Path(directory, name)
+            data = fetch(url)
+            if hashlib.sha256(data).hexdigest() != expected:
+                raise SystemExit(f"checksum mismatch for {url}")
+            archive.write_bytes(data)
+            result = subprocess.run(
+                [
+                    "gh", "attestation", "verify", str(archive),
+                    "--bundle", str(bundle), "--repo", repo,
+                    "--signer-workflow", f"{repo}/.github/workflows/provenance.yml",
+                    "--source-ref", f"refs/tags/{tag}", "--deny-self-hosted-runners",
+                    "--format", "json",
+                ],
+                check=True, stdout=subprocess.PIPE, text=True,
+            )
+            if not any(
+                subject["name"] == name and subject["digest"]["sha256"] == expected
+                for proof in json.loads(result.stdout)
+                for subject in proof["verificationResult"]["statement"]["subject"]
+            ):
+                raise SystemExit(f"no matching signed subject for {name}")
+            print(f"verified {url}", file=sys.stderr)
 
 
 def main():
+    if sys.argv[1:] == ["--verify"]:
+        formula = Path(FORMULA_PATH).read_text(encoding="utf-8")
+        version = render_formula_version.VERSION_LINE.search(formula).group(1)
+        verify_downloads(formula, version)
+        return
     if len(sys.argv) != 2 or not VERSION.fullmatch(sys.argv[1]):
-        raise SystemExit(f"usage: {sys.argv[0]} MAJOR.MINOR.PATCH")
+        raise SystemExit(f"usage: {sys.argv[0]} MAJOR.MINOR.PATCH | --verify")
     version = sys.argv[1]
 
     with open(FORMULA_PATH, encoding="utf-8") as formula_file:
@@ -90,7 +131,7 @@ def main():
         return
     sha256sums = fetch(SHA256SUMS_URL.format(version=version)).decode()
     bumped = bump(formula, version, sha256sums)
-    verify_downloads(bumped)
+    verify_downloads(bumped, version)
     with open(FORMULA_PATH, "w", encoding="utf-8") as formula_file:
         formula_file.write(bumped)
 
